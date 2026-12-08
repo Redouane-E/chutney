@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -92,19 +93,25 @@ public class JiraXrayService {
         jiraRepository.saveCampaignExecutionOverriddenLink(campaignExecutionId.toString(), jiraId);
     }
 
+    public String campaignExecutionJiraId(Long campaignExecutionId) {
+        String id = campaignExecutionId.toString();
+        return Stream.of(jiraRepository.getByCampaignExecutionId(id), jiraRepository.getCampaignExecutionOverriddenLink(id))
+            .filter(jiraId -> !jiraId.isEmpty())
+            .findFirst()
+            .orElse(null);
+    }
+
     public List<XrayTestExecTest> getTestExecutionScenarios(String testExecutionId) {
         JiraXrayApi jiraXrayApi = createHttpJiraXrayImpl();
 
         return jiraXrayApi.getTestExecutionScenarios(testExecutionId);
     }
 
-    public void updateScenarioStatus(String testExecId, String chutneyId, String executionStatus) {
+    public void updateScenarioStatus(String testExecId, String testKey, String executionStatus) {
         JiraXrayApi jiraXrayApi = createHttpJiraXrayImpl();
 
-        String scenarioJiraId = jiraRepository.getByScenarioId(chutneyId);
-
         List<XrayTestExecTest> testExecutionScenarios = getTestExecutionScenarios(testExecId);
-        Optional<XrayTestExecTest> foundTest = testExecutionScenarios.stream().filter(test -> scenarioJiraId.equals(test.getKey())).findFirst();
+        Optional<XrayTestExecTest> foundTest = testExecutionScenarios.stream().filter(test -> testKey.equals(test.getKey())).findFirst();
         foundTest.ifPresent(xrayTestExecTest -> {
             LOGGER.info("Update xray test execution {} status to {}", testExecId, executionStatus);
             jiraXrayApi.updateStatusByTestRunId(xrayTestExecTest.getId(), executionStatus);
