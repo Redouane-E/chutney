@@ -62,6 +62,17 @@ public class PeriodicScheduledCampaign {
         return enabledCampaign;
     }
 
+    public PeriodicScheduledCampaign reschedule(LocalDateTime newExecutionDate, Frequency newFrequency) {
+        if (newExecutionDate == null) {
+            throw new InvalidScheduledCampaignException("Cannot reschedule a scheduled campaign without date: id=" + id);
+        }
+        Frequency rescheduledFrequency = newFrequency == null ? Frequency.EMPTY : newFrequency;
+        if (!enabled && Frequency.EMPTY.equals(rescheduledFrequency)) {
+            throw new InvalidScheduledCampaignException("Cannot remove the frequency of a disabled scheduled campaign: id=" + id);
+        }
+        return new PeriodicScheduledCampaign(id, newExecutionDate, rescheduledFrequency, environment, campaignExecutionRequests, enabled);
+    }
+
     public record CampaignExecutionRequest(Long campaignId, String campaignTitle, String datasetId, String jiraId) {
     }
 

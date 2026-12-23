@@ -174,7 +174,27 @@
             @for (scheduledCampaign of scheduledCampaigns; track scheduledCampaign.id) {
               <tr>
                 <td class="align-middle">#{{ scheduledCampaign.id }}</td>
-                <td class="align-middle">{{ scheduledCampaign.schedulingDate | amLocal | amDateFormat: 'YYYY-MM-DD HH:mm' }}</td>
+                <td class="align-middle">
+                  @if (editedId === scheduledCampaign.id) {
+                    <div class="edit-schedule" [formGroup]="editForm">
+                      <div class="input-group input-group-sm">
+                        <input class="form-control edit-schedule-date" placeholder="yyyy-mm-dd"
+                          formControlName="date" ngbDatepicker #editDate="ngbDatepicker" container="body"
+                          [class.is-invalid]="editSubmitted && ef['date'].errors">
+                        <button class="btn btn-primary bi bi-calendar-event" (click)="editDate.toggle()"
+                        type="button"></button>
+                      </div>
+                      <ngb-timepicker formControlName="time" size="small"></ngb-timepicker>
+                      @if (editSubmitted && (ef['date'].errors || ef['time'].errors)) {
+                        <div class="error-message">
+                          {{ 'campaigns.scheduling.required.date' | translate }} / {{ 'campaigns.scheduling.required.time' | translate }}
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    {{ scheduledCampaign.schedulingDate | amLocal | amDateFormat: 'YYYY-MM-DD HH:mm' }}
+                  }
+                </td>
                 <td class="align-middle">
                   @for (campaignExecutionRequest of scheduledCampaign.campaignExecutionRequest; track campaignExecutionRequest; let i = $index) {
                     <div>
@@ -195,7 +215,18 @@
                   }
                 </td>
                 <td class="align-middle">
-                  @if (scheduledCampaign.frequency !== undefined) {
+                  @if (editedId === scheduledCampaign.id) {
+                    <div [formGroup]="editForm">
+                      <select class="form-select form-select-sm" formControlName="frequency">
+                        @if (scheduledCampaign.enabled !== false) {
+                          <option [ngValue]="null"></option>
+                        }
+                        @for (freq of frequencies; track $index) {
+                          <option [ngValue]="freq">{{ freq }}</option>
+                        }
+                      </select>
+                    </div>
+                  } @else if (scheduledCampaign.frequency !== undefined) {
                     <span>{{ scheduledCampaign.frequency }}</span>
                   }
                 </td>
@@ -208,11 +239,31 @@
                     </div>
                   }
                 </td>
-              <td class="align-middle">
-                <button type="button" class="btn btn-outline-danger btn-sm float-end"
-                  (click)="delete(scheduledCampaign.id)">
-                  <span class="fa fa-trash"></span>
-                </button>
+              <td class="align-middle text-nowrap text-end">
+                @if (editedId === scheduledCampaign.id) {
+                  <button type="button" class="btn btn-outline-primary btn-sm me-1"
+                    title="{{ 'global.actions.save' | translate }}"
+                    [disabled]="savingEdit"
+                    (click)="saveEdit(scheduledCampaign)">
+                    <span class="fa fa-check"></span>
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm"
+                    title="{{ 'global.actions.cancel' | translate }}"
+                    [disabled]="savingEdit"
+                    (click)="cancelEdit()">
+                    <span class="fa fa-xmark"></span>
+                  </button>
+                } @else {
+                  <button type="button" class="btn btn-outline-primary btn-sm me-1"
+                    title="{{ 'global.actions.edit' | translate }}"
+                    (click)="startEdit(scheduledCampaign)">
+                    <span class="fa fa-pencil"></span>
+                  </button>
+                  <button type="button" class="btn btn-outline-danger btn-sm"
+                    (click)="delete(scheduledCampaign.id)">
+                    <span class="fa fa-trash"></span>
+                  </button>
+                }
               </td>
             </tr>
           }

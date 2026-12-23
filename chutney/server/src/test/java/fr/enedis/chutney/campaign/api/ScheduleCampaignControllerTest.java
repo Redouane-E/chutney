@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -182,6 +183,97 @@ class ScheduleCampaignControllerTest {
         when(scheduledCampaignRepository.update(eq(42L), any())).thenThrow(new ScheduledCampaignNotFoundException(42L));
 
         mockMvc.perform(post("/api/ui/campaign/v1/scheduling/{schedulingCampaignId}/disable", 42L))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(authorities = "CAMPAIGN_WRITE")
+    void should_reschedule_scheduled_campaign() throws Exception {
+        CampaignExecutionRequest request = new CampaignExecutionRequest(1L, "title", "datasetId", "JIRA-5");
+        PeriodicScheduledCampaign stored = new PeriodicScheduledCampaign(1L, LocalDateTime.of(2024, 10, 21, 8, 0), Frequency.DAILY, "PROD", List.of(request));
+        whenUpdateIsCalledApplyItOn(1L, stored);
+
+        mockMvc.perform(put("/api/ui/campaign/v1/scheduling/{schedulingCampaignId}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                            {"schedulingDate":"2024-11-05T18:30:00","frequency":"Weekly"}
+                        """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(1L))
+            .andExpect(jsonPath("$.schedulingDate").value("2024-11-05T18:30:00"))
+            .andExpect(jsonPath("$.frequency").value("Weekly"))
+            .andExpect(jsonPath("$.environment").value("PROD"))
+            .andExpect(jsonPath("$.enabled").value(true))
+            .andExpect(jsonPath("$.campaignExecutionRequest[0].campaignId").value(1L))
+            .andExpect(jsonPath("$.campaignExecutionRequest[0].campaignTitle").value("title"))
+            .andExpect(jsonPath("$.campaignExecutionRequest[0].datasetId").value("datasetId"))
+            .andExpect(jsonPath("$.campaignExecutionRequest[0].jiraId").value("JIRA-5"));
+
+        verify(scheduledCampaignRepository).update(eq(1L), any());
+    }
+
+    @Test
+    @WithMockUser(authorities = "CAMPAIGN_WRITE")
+    void should_reschedule_scheduled_campaign_without_frequency() throws Exception {
+        CampaignExecutionRequest request = new CampaignExecutionRequest(1L, "title", "", "");
+        PeriodicScheduledCampaign stored = new PeriodicScheduledCampaign(1L, LocalDateTime.of(2024, 10, 21, 8, 0), Frequency.DAILY, "PROD", List.of(request));
+        whenUpdateIsCalledApplyItOn(1L, stored);
+
+        mockMvc.perform(put("/api/ui/campaign/v1/scheduling/{schedulingCampaignId}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                            {"schedulingDate":"2024-11-05T18:30:00"}
+                        """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedulingDate").value("2024-11-05T18:30:00"))
+            .andExpect(jsonPath("$.frequency").value(""));
+    }
+
+    @Test
+    @WithMockUser(authorities = "CAMPAIGN_WRITE")
+    void should_return_bad_request_when_rescheduling_without_date() throws Exception {
+        CampaignExecutionRequest request = new CampaignExecutionRequest(1L, "title", "", "");
+        PeriodicScheduledCampaign stored = new PeriodicScheduledCampaign(1L, LocalDateTime.of(2024, 10, 21, 8, 0), Frequency.DAILY, "PROD", List.of(request));
+        whenUpdateIsCalledApplyItOn(1L, stored);
+
+        mockMvc.perform(put("/api/ui/campaign/v1/scheduling/{schedulingCampaignId}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                            {"frequency":"Weekly"}
+                        """))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(authorities = "CAMPAIGN_WRITE")
+    void should_return_bad_request_when_removing_frequency_of_disabled_scheduled_campaign() throws Exception {
+        CampaignExecutionRequest request = new CampaignExecutionRequest(1L, "title", "", "");
+        PeriodicScheduledCampaign stored = new PeriodicScheduledCampaign(1L, LocalDateTime.of(2024, 10, 21, 8, 0), Frequency.DAILY, "PROD", List.of(request), false);
+        whenUpdateIsCalledApplyItOn(1L, stored);
+
+        mockMvc.perform(put("/api/ui/campaign/v1/scheduling/{schedulingCampaignId}", 1L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                            {"schedulingDate":"2024-11-05T18:30:00","frequency":""}
+                        """))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(authorities = "CAMPAIGN_WRITE")
+    void should_return_not_found_when_rescheduling_unknown_scheduled_campaign() throws Exception {
+        when(scheduledCampaignRepository.update(eq(42L), any())).thenThrow(new ScheduledCampaignNotFoundException(42L));
+
+        mockMvc.perform(put("/api/ui/campaign/v1/scheduling/{schedulingCampaignId}", 42L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                            {"schedulingDate":"2024-11-05T18:30:00","frequency":"Weekly"}
+                        """))
             .andExpect(status().isNotFound());
     }
 

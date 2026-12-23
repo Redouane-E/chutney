@@ -11,7 +11,7 @@ import { CampaignService, DataSetService, EnvironmentService } from '@core/servi
 import { CampaignExecutionRequest, CampaignScheduling } from '@core/model/campaign/campaign-scheduling.model';
 import { CampaignSchedulingService } from '@core/services/campaign-scheduling.service';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { NgbDatepickerConfig, NgbDateStruct, NgbTimepickerConfig } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDatepickerConfig, NgbDateStruct, NgbTimepickerConfig, NgbTimeStruct } from '@ng-bootstrap/ng-bootstrap';
 import { NgbDate } from '@ng-bootstrap/ng-bootstrap/datepicker/ngb-date';
 import { NgbTime } from '@ng-bootstrap/ng-bootstrap/timepicker/ngb-time';
 import { FREQUENCY } from '@core/model/campaign/FREQUENCY';
@@ -31,6 +31,10 @@ export class CampaignSchedulingComponent implements OnInit, OnDestroy {
 
     scheduledCampaigns: Array<CampaignScheduling> = [];
     form: FormGroup;
+    editForm: FormGroup;
+    editedId: number = null;
+    editSubmitted = false;
+    savingEdit = false;
     errorMessage: string;
     submitted: boolean;
     frequencies = Object.values(FREQUENCY);
@@ -105,6 +109,12 @@ export class CampaignSchedulingComponent implements OnInit, OnDestroy {
             frequency: [''],
             environment: ['']
         });
+
+        this.editForm = this.formBuilder.group({
+            date: [null, Validators.required],
+            time: [null, Validators.required],
+            frequency: [null]
+        });
     }
 
     ngOnDestroy(): void {
@@ -122,8 +132,7 @@ export class CampaignSchedulingComponent implements OnInit, OnDestroy {
         const date: NgbDate = formValue['date'];
         const time: NgbTime = formValue['time'];
         const campaignList: Array<Campaign> = this.form.get('selectedCampaigns').value;
-        const dateTime = new Date(date.year, date.month - 1, date.day, time.hour, time.minute, 0, 0);
-        dateTime.setHours(time.hour - dateTime.getTimezoneOffset() / 60);
+        const dateTime = this.toSchedulingDate(date, time);
         const frequency: FREQUENCY = formValue['frequency'];
         const environment: string = formValue['environment'];
 
@@ -176,6 +185,61 @@ export class CampaignSchedulingComponent implements OnInit, OnDestroy {
             });
     }
 
+    startEdit(scheduledCampaign: CampaignScheduling) {
+        // The server sends a date without time zone, read as local time (same as the list display)
+        const schedulingDate = new Date(scheduledCampaign.schedulingDate);
+        this.editForm.reset({
+            date: {
+                year: schedulingDate.getFullYear(),
+                month: schedulingDate.getMonth() + 1,
+                day: schedulingDate.getDate()
+            },
+            time: {
+                hour: schedulingDate.getHours(),
+                minute: schedulingDate.getMinutes(),
+                second: 0
+            },
+            frequency: scheduledCampaign.frequency || null
+        });
+        this.editSubmitted = false;
+        this.editedId = scheduledCampaign.id;
+    }
+
+    cancelEdit() {
+        this.editedId = null;
+        this.editSubmitted = false;
+    }
+
+    saveEdit(scheduledCampaign: CampaignScheduling) {
+        this.editSubmitted = true;
+        if (this.editForm.invalid || this.savingEdit) {
+            return;
+        }
+
+        const formValue = this.editForm.value;
+        const dateTime = this.toSchedulingDate(formValue['date'], formValue['time']);
+        const frequency: FREQUENCY = formValue['frequency'];
+
+        this.savingEdit = true;
+        this.campaignSchedulingService.reschedule(scheduledCampaign.id, dateTime, frequency)
+            .pipe(
+                takeUntil(this.unsubscribeSub$),
+                finalize(() => this.savingEdit = false)
+            )
+            .subscribe({
+                next: () => {
+                    this.errorMessage = null;
+                    this.cancelEdit();
+                    this.loadSchedulingCampaign();
+                },
+                error: (error) => {
+                    const reason = typeof error?.error === 'string' && error.error ? error.error : (error?.message || error);
+                    this.errorMessage = 'Cannot update - ' + reason;
+                    this.loadSchedulingCampaign();
+                }
+            });
+    }
+
     toggle(scheduledCampaign: CampaignScheduling, enabledSwitch: HTMLInputElement) {
         const request = enabledSwitch.checked
             ? this.campaignSchedulingService.enable(scheduledCampaign.id)
@@ -217,11 +281,20 @@ export class CampaignSchedulingComponent implements OnInit, OnDestroy {
             .subscribe({
                 next: (res) => {
                     this.scheduledCampaigns = res;
+                    if (this.editedId !== null && !res.some(sc => sc.id === this.editedId)) {
+                        this.cancelEdit();
+                    }
                 },
                 error: (error) => {
                     this.errorMessage = 'Cannot get scheduled campaigns - ' + error;
                 }
             });
+    }
+
+    private toSchedulingDate(date: NgbDateStruct, time: NgbTimeStruct): Date {
+        const dateTime = new Date(date.year, date.month - 1, date.day, time.hour, time.minute, 0, 0);
+        dateTime.setHours(time.hour - dateTime.getTimezoneOffset() / 60);
+        return dateTime;
     }
 
     selectDataset(toAdd: ListItem, campaign: Campaign) {
@@ -243,5 +316,9 @@ export class CampaignSchedulingComponent implements OnInit, OnDestroy {
     // convenience getter for easy access to form fields
     get f() {
         return this.form.controls;
+    }
+
+    get ef() {
+        return this.editForm.controls;
     }
 }

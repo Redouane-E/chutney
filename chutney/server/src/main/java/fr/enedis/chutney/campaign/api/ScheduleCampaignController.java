@@ -7,6 +7,9 @@
 
 package fr.enedis.chutney.campaign.api;
 
+import static fr.enedis.chutney.campaign.domain.Frequency.toFrequency;
+
+import fr.enedis.chutney.campaign.api.dto.RescheduleCampaignDto;
 import fr.enedis.chutney.campaign.api.dto.SchedulingCampaignDto;
 import fr.enedis.chutney.campaign.domain.PeriodicScheduledCampaign;
 import fr.enedis.chutney.campaign.domain.ScheduledCampaignRepository;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -57,6 +61,17 @@ public class ScheduleCampaignController {
     @DeleteMapping(path = "/{schedulingCampaignId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public void delete(@PathVariable("schedulingCampaignId") Long schedulingCampaignId) {
         scheduledCampaignRepository.removeById(schedulingCampaignId);
+    }
+
+    @PreAuthorize("hasAuthority('CAMPAIGN_WRITE')")
+    @PutMapping(path = "/{schedulingCampaignId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public SchedulingCampaignDto reschedule(@PathVariable("schedulingCampaignId") Long schedulingCampaignId, @RequestBody RescheduleCampaignDto dto) {
+        return SchedulingCampaignDto.toDto(
+            scheduledCampaignRepository.update(
+                schedulingCampaignId,
+                scheduledCampaign -> scheduledCampaign.reschedule(dto.schedulingDate(), toFrequency(dto.frequency()))
+            )
+        );
     }
 
     @PreAuthorize("hasAuthority('CAMPAIGN_WRITE')")

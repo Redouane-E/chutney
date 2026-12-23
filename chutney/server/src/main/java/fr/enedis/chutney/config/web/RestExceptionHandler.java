@@ -9,6 +9,7 @@ package fr.enedis.chutney.config.web;
 
 import fr.enedis.chutney.admin.domain.BackupNotFoundException;
 import fr.enedis.chutney.campaign.domain.CampaignNotFoundException;
+import fr.enedis.chutney.campaign.domain.InvalidScheduledCampaignException;
 import fr.enedis.chutney.campaign.domain.ScheduledCampaignNotFoundException;
 import fr.enedis.chutney.environment.domain.exception.AlreadyExistingEnvironmentException;
 import fr.enedis.chutney.environment.domain.exception.AlreadyExistingTargetException;
@@ -125,6 +126,7 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         DateTimeParseException.class,
         HttpMessageConversionException.class,
         InvalidEnvironmentNameException.class,
+        InvalidScheduledCampaignException.class,
         IllegalArgumentException.class
     })
     protected ResponseEntity<Object> badRequest(RuntimeException ex, WebRequest request) {

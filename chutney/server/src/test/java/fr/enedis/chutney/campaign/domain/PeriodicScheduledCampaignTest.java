@@ -71,4 +71,46 @@ class PeriodicScheduledCampaignTest {
 
         assertThat(sc.enable(saturday.plusDays(2))).isEqualTo(sc);
     }
+
+    @Test
+    void should_reschedule_scheduled_campaign_with_new_date_and_frequency() {
+        PeriodicScheduledCampaign sc = new PeriodicScheduledCampaign(1L, saturday, Frequency.WEEKLY, "ENV", requests);
+        LocalDateTime newDate = saturday.plusDays(3).withHour(18);
+
+        PeriodicScheduledCampaign rescheduled = sc.reschedule(newDate, Frequency.DAILY);
+
+        assertThat(rescheduled).isEqualTo(new PeriodicScheduledCampaign(1L, newDate, Frequency.DAILY, "ENV", requests, true));
+    }
+
+    @Test
+    void should_keep_scheduled_campaign_disabled_when_rescheduled() {
+        PeriodicScheduledCampaign sc = new PeriodicScheduledCampaign(1L, saturday, Frequency.WEEKLY, "ENV", requests, false);
+
+        PeriodicScheduledCampaign rescheduled = sc.reschedule(saturday.plusDays(1), Frequency.HOURLY);
+
+        assertThat(rescheduled).isEqualTo(new PeriodicScheduledCampaign(1L, saturday.plusDays(1), Frequency.HOURLY, "ENV", requests, false));
+    }
+
+    @Test
+    void should_remove_frequency_of_enabled_scheduled_campaign_when_rescheduled() {
+        PeriodicScheduledCampaign sc = new PeriodicScheduledCampaign(1L, saturday, Frequency.WEEKLY, "ENV", requests);
+
+        assertThat(sc.reschedule(saturday, Frequency.EMPTY).frequency).isEqualTo(Frequency.EMPTY);
+        assertThat(sc.reschedule(saturday, null).frequency).isEqualTo(Frequency.EMPTY);
+    }
+
+    @Test
+    void should_not_remove_frequency_of_disabled_scheduled_campaign() {
+        PeriodicScheduledCampaign sc = new PeriodicScheduledCampaign(1L, saturday, Frequency.WEEKLY, "ENV", requests, false);
+
+        assertThatThrownBy(() -> sc.reschedule(saturday, Frequency.EMPTY)).isInstanceOf(InvalidScheduledCampaignException.class);
+        assertThatThrownBy(() -> sc.reschedule(saturday, null)).isInstanceOf(InvalidScheduledCampaignException.class);
+    }
+
+    @Test
+    void should_not_reschedule_scheduled_campaign_without_date() {
+        PeriodicScheduledCampaign sc = new PeriodicScheduledCampaign(1L, saturday, Frequency.WEEKLY, "ENV", requests);
+
+        assertThatThrownBy(() -> sc.reschedule(null, Frequency.DAILY)).isInstanceOf(InvalidScheduledCampaignException.class);
+    }
 }

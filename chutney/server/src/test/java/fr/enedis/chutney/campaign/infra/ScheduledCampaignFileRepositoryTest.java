@@ -342,6 +342,48 @@ public class ScheduledCampaignFileRepositoryTest {
     }
 
     @Test
+    void should_reschedule_scheduled_campaign() {
+        CampaignExecutionRequest request = new CampaignExecutionRequest(11L, "campaign title 1", "dataset", "JIRA-1");
+        sut.add(daily(null, true, request));
+        LocalDateTime newDate = of(2020, 3, 15, 18, 30);
+
+        PeriodicScheduledCampaign updated = sut.update(1L, sc -> sc.reschedule(newDate, Frequency.WEEKLY));
+
+        PeriodicScheduledCampaign expected = new PeriodicScheduledCampaign(1L, newDate, Frequency.WEEKLY, null, List.of(request), true);
+        assertThat(updated).isEqualTo(expected);
+        assertThat(sut.getAll()).containsExactly(expected);
+        String expectedContent =
+            """
+                {
+                  "1" : {
+                    "id" : "1",
+                    "schedulingDate" : "2020-03-15T18:30:00",
+                    "enabled" : true,
+                    "campaignsId" : [ 11 ],
+                    "campaignsTitle" : [ "campaign title 1" ],
+                    "datasetsId" : [ "dataset" ],
+                    "jiraIds" : [ "JIRA-1" ],
+                    "frequency" : "Weekly"
+                  }
+                }
+                """;
+        assertThat(FileUtils.readContent(SCHEDULING_CAMPAIGN_FILE)).isEqualToIgnoringWhitespace(expectedContent);
+    }
+
+    @Test
+    void should_reschedule_scheduled_campaign_without_frequency() {
+        CampaignExecutionRequest request = new CampaignExecutionRequest(11L, "campaign title 1", "", "");
+        sut.add(daily(null, true, request));
+        LocalDateTime newDate = of(2020, 3, 15, 18, 30);
+
+        sut.update(1L, sc -> sc.reschedule(newDate, Frequency.EMPTY));
+
+        assertThat(sut.getAll()).containsExactly(
+            new PeriodicScheduledCampaign(1L, newDate, Frequency.EMPTY, null, List.of(request), true)
+        );
+    }
+
+    @Test
     void should_not_update_unknown_scheduled_campaign() {
         assertThatThrownBy(() -> sut.update(42L, PeriodicScheduledCampaign::disable))
             .isInstanceOf(ScheduledCampaignNotFoundException.class);

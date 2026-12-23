@@ -177,6 +177,10 @@ class SecuredControllerSpringBootIntegrationTest {
             {DELETE, ScheduleCampaignController.BASE_URL + "/123", CAMPAIGN_WRITE.name(), null, OK},
             {POST, ScheduleCampaignController.BASE_URL + "/123/enable", CAMPAIGN_WRITE.name(), null, NOT_FOUND},
             {POST, ScheduleCampaignController.BASE_URL + "/123/disable", CAMPAIGN_WRITE.name(), null, NOT_FOUND},
+            {PUT, ScheduleCampaignController.BASE_URL + "/123", CAMPAIGN_WRITE.name(),
+                """
+                {"schedulingDate":"2024-10-12T14:30:45","frequency":"Daily"}
+                """, NOT_FOUND},
 
             {GET, DataSetController.BASE_URL, "DATASET_READ", null, OK},
             {GET, DataSetController.BASE_URL, SCENARIO_READ.name(), null, OK},

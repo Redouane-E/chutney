@@ -11,6 +11,7 @@ import { map } from 'rxjs/operators';
 import { environment } from '@env/environment';
 import { HttpClient } from '@angular/common/http';
 import { CampaignScheduling } from '@core/model/campaign/campaign-scheduling.model';
+import { FREQUENCY } from '@core/model/campaign/FREQUENCY';
 
 @Injectable({
     providedIn: 'root'
@@ -30,6 +31,13 @@ export class CampaignSchedulingService {
 
     create(campaignScheduling: CampaignScheduling): Observable<CampaignScheduling> {
         return this.http.post<CampaignScheduling>(environment.backend + this.resourceUrl, campaignScheduling);
+    }
+
+    reschedule(id: number, schedulingDate: Date, frequency: FREQUENCY): Observable<CampaignScheduling> {
+        return this.http.put<CampaignScheduling>(environment.backend + `${this.resourceUrl}/${id}`, {
+            schedulingDate: schedulingDate,
+            frequency: frequency
+        });
     }
 
     delete(id: number): Observable<Object> {
